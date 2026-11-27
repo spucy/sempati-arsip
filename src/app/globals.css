@@ -1,0 +1,21 @@
+@import "tailwindcss";
+
+:root {
+  --sempati-navy: #0f2952;
+  --sempati-navy-dark: #091b38;
+  --sempati-blue: #2563eb;
+  --sempati-teal: #0d9488;
+  --sempati-bg: #f8fafc;
+  --sempati-surface: #ffffff;
+  --sempati-border: #e2e8f0;
+  --sempati-text: #0f172a;
+  --sempati-muted: #64748b;
+}
+
+html,
+body {
+  background-color: var(--sempati-bg);
+  color: var(--sempati-text);
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}

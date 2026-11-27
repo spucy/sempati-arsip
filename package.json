@@ -1,0 +1,44 @@
+{
+  "name": "sempati",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SEMPATI - Sistem Elektronik Manajemen Pengelolaan Arsip Terintegrasi",
+  "scripts": {
+    "setup:assets": "node scripts/setup-assets.mjs",
+    "dev": "node scripts/setup-assets.mjs && tsx src/server.ts",
+    "dev:next": "node scripts/setup-assets.mjs && next dev",
+    "build": "node scripts/setup-assets.mjs && next build",
+    "start": "node scripts/start.mjs",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "test:core": "tsx scripts/test-core.ts",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:push": "prisma db push",
+    "db:seed": "tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.5.0",
+    "exceljs": "^4.4.0",
+    "pdfjs-dist": "^5.4.54",
+    "lucide-react": "^0.483.0",
+    "next": "^15.2.4",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "socket.io": "^4.8.1",
+    "socket.io-client": "^4.8.1",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.0",
+    "@types/node": "^22.13.10",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "eslint": "^9.22.0",
+    "eslint-config-next": "^15.2.4",
+    "prisma": "^6.5.0",
+    "tailwindcss": "^4.1.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2"
+  }
+}

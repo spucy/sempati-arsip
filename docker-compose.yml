@@ -1,0 +1,23 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: sempati-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sempati}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sempati_dev_password_change_me}
+      POSTGRES_DB: ${POSTGRES_DB:-sempati_db}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - sempati_pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sempati} -d ${POSTGRES_DB:-sempati_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  sempati_pgdata:
+    driver: local

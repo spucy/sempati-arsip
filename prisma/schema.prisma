@@ -1,0 +1,521 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoleCode {
+  ADMIN
+  ARSIPARIS
+}
+
+enum DataScope {
+  OWN_UNIT
+  CROSS_UNIT
+}
+
+enum DevelopmentLevel {
+  ASLI
+  SALINAN
+  TEMBUSAN
+  LAINNYA
+}
+
+enum VerificationStatus {
+  DRAFT
+  MENUNGGU_VERIFIKASI
+  DISETUJUI
+  PERLU_PERBAIKAN
+  DITOLAK
+}
+
+enum VerificationDecision {
+  DISETUJUI
+  PERLU_PERBAIKAN
+  DITOLAK
+}
+
+enum JraVersionStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum RetentionBasis {
+  TANGGAL_ARSIP
+  AKHIR_TAHUN
+  SELESAI_KEGIATAN
+  BERAKHIR_PERJANJIAN
+  KHUSUS
+}
+
+enum FinalDisposition {
+  MUSNAH
+  DINILAI_KEMBALI
+  PERMANEN
+}
+
+enum MatchStatus {
+  FOUND
+  AMBIGUOUS
+  NOT_FOUND
+}
+
+enum RetentionStatus {
+  AKTIF
+  MENDEKATI_AKHIR_AKTIF
+  INAKTIF
+  MENDEKATI_AKHIR_INAKTIF
+  MELEWATI_RETENSI
+  PERLU_PEMERIKSAAN
+}
+
+enum ImportModule {
+  ARCHIVE
+  JRA
+}
+
+enum ImportStatus {
+  PREVIEW
+  COMMITTED
+  FAILED
+}
+
+enum ActivityStatus {
+  SUCCESS
+  DENIED
+  FAILED
+}
+
+enum PasswordResetStatus {
+  PENDING
+  RESOLVED
+  REJECTED
+}
+
+model OrganizationalUnit {
+  id        String   @id @default(cuid())
+  code      String   @unique @db.VarChar(32)
+  name      String   @db.VarChar(150)
+  parentId  String?  @map("parent_id")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  parent   OrganizationalUnit?  @relation("UnitHierarchy", fields: [parentId], references: [id])
+  children OrganizationalUnit[] @relation("UnitHierarchy")
+  users    User[]
+  archives Archive[]
+
+  @@map("organizational_units")
+}
+
+model User {
+  id                String    @id @default(cuid())
+  employeeId        String    @unique @map("employee_id") @db.VarChar(64)
+  fullName          String    @map("full_name") @db.VarChar(150)
+  passwordHash      String    @map("password_hash")
+  isDefaultPassword Boolean   @default(true) @map("is_default_password")
+  unitId            String    @map("unit_id")
+  dataScope         DataScope @default(OWN_UNIT) @map("data_scope")
+  canVerifyArchive  Boolean   @default(false) @map("can_verify_archive")
+  canManageJra      Boolean   @default(false) @map("can_manage_jra")
+  isActive          Boolean   @default(true) @map("is_active")
+  lastLoginAt       DateTime? @map("last_login_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  unit                     OrganizationalUnit     @relation(fields: [unitId], references: [id])
+  userRoles                UserRole[]
+  sessions                 Session[]
+  notifications            Notification[]
+  activityLogs             ActivityLog[]
+  createdArchives          Archive[]              @relation("ArchiveCreatedBy")
+  updatedArchives          Archive[]              @relation("ArchiveUpdatedBy")
+  archiveMovements         ArchiveMovement[]
+  uploadedJraDocs          JraDocument[]
+  createdJraVersions       JraVersion[]
+  archiveJraMatches        ArchiveJraMatch[]
+  archiveVerifications     ArchiveVerification[]
+  importBatches            ImportBatch[]
+  passwordResetRequests    PasswordResetRequest[] @relation("ResetTargetUser")
+  resolvedPasswordResets   PasswordResetRequest[] @relation("ResetResolvedBy")
+  updatedSettings          SystemSetting[]
+
+  @@index([unitId])
+  @@index([isActive])
+  @@map("users")
+}
+
+model Role {
+  id              String           @id @default(cuid())
+  code            RoleCode         @unique
+  name            String           @db.VarChar(80)
+  description     String?          @db.VarChar(255)
+  createdAt       DateTime         @default(now()) @map("created_at")
+  userRoles       UserRole[]
+  rolePermissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id              String           @id @default(cuid())
+  code            String           @unique @db.VarChar(64)
+  module          String           @db.VarChar(64)
+  description     String           @db.VarChar(255)
+  rolePermissions RolePermission[]
+
+  @@map("permissions")
+}
+
+model UserRole {
+  userId     String   @map("user_id")
+  roleId     String   @map("role_id")
+  assignedAt DateTime @default(now()) @map("assigned_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model RolePermission {
+  roleId       String @map("role_id")
+  permissionId String @map("permission_id")
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model Session {
+  id         String    @id @default(cuid())
+  tokenHash  String    @unique @map("token_hash") @db.VarChar(128)
+  userId     String    @map("user_id")
+  ipAddress  String?   @map("ip_address") @db.VarChar(64)
+  userAgent  String?   @map("user_agent") @db.VarChar(512)
+  expiresAt  DateTime  @map("expires_at")
+  revokedAt  DateTime? @map("revoked_at")
+  lastSeenAt DateTime  @default(now()) @map("last_seen_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+model LoginAttempt {
+  id           String    @id @default(cuid())
+  employeeId   String    @map("employee_id") @db.VarChar(64)
+  ipAddress    String    @map("ip_address") @db.VarChar(64)
+  failedCount  Int       @default(0) @map("failed_count")
+  lockedUntil  DateTime? @map("locked_until")
+  lastFailedAt DateTime? @map("last_failed_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  @@unique([employeeId, ipAddress])
+  @@index([employeeId])
+  @@map("login_attempts")
+}
+
+model PasswordResetRequest {
+  id         String              @id @default(cuid())
+  userId     String              @map("user_id")
+  employeeId String              @map("employee_id") @db.VarChar(64)
+  status     PasswordResetStatus @default(PENDING)
+  notes      String?             @db.VarChar(255)
+  resolvedBy String?             @map("resolved_by")
+  resolvedAt DateTime?           @map("resolved_at")
+  createdAt  DateTime            @default(now()) @map("created_at")
+
+  user     User  @relation("ResetTargetUser", fields: [userId], references: [id], onDelete: Cascade)
+  resolver User? @relation("ResetResolvedBy", fields: [resolvedBy], references: [id])
+
+  @@index([status])
+  @@index([employeeId])
+  @@map("password_reset_requests")
+}
+
+model JraDocument {
+  id             String       @id @default(cuid())
+  title          String       @db.VarChar(200)
+  fileName       String       @map("file_name") @db.VarChar(255)
+  storagePath    String       @map("storage_path") @db.VarChar(500)
+  mimeType       String       @map("mime_type") @db.VarChar(120)
+  fileSize       Int          @map("file_size")
+  checksumSha256 String       @map("checksum_sha256") @db.VarChar(64)
+  uploadedById   String       @map("uploaded_by")
+  createdAt      DateTime     @default(now()) @map("created_at")
+
+  uploadedBy User         @relation(fields: [uploadedById], references: [id])
+  versions   JraVersion[]
+
+  @@map("jra_documents")
+}
+
+model JraVersion {
+  id               String           @id @default(cuid())
+  versionNumber    String           @unique @map("version_number") @db.VarChar(40)
+  title            String           @db.VarChar(200)
+  effectiveDate    DateTime         @map("effective_date")
+  sourceDocumentId String?          @map("source_document_id")
+  status           JraVersionStatus @default(DRAFT)
+  notes            String?          @db.Text
+  createdById      String           @map("created_by")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+
+  sourceDocument JraDocument?      @relation(fields: [sourceDocumentId], references: [id])
+  createdBy      User              @relation(fields: [createdById], references: [id])
+  items          JraItem[]
+  matches        ArchiveJraMatch[]
+
+  @@index([status])
+  @@map("jra_versions")
+}
+
+model JraItem {
+  id                 String           @id @default(cuid())
+  jraVersionId       String           @map("jra_version_id")
+  classificationCode String           @map("classification_code") @db.VarChar(64)
+  archiveType        String           @map("archive_type") @db.VarChar(255)
+  description        String           @db.Text
+  keywords           String[]         @default([])
+  unitContext        String?          @map("unit_context") @db.VarChar(150)
+  activeYears        Int              @map("active_years")
+  inactiveYears      Int              @map("inactive_years")
+  retentionBasis     RetentionBasis   @default(TANGGAL_ARSIP) @map("retention_basis")
+  retentionBasisNote String?          @map("retention_basis_note") @db.VarChar(255)
+  finalDisposition   FinalDisposition @map("final_disposition")
+  specialRule        String?          @map("special_rule") @db.Text
+  isActive           Boolean          @default(true) @map("is_active")
+  createdAt          DateTime         @default(now()) @map("created_at")
+  updatedAt          DateTime         @updatedAt @map("updated_at")
+
+  jraVersion JraVersion        @relation(fields: [jraVersionId], references: [id], onDelete: Cascade)
+  matches    ArchiveJraMatch[]
+
+  @@index([jraVersionId, classificationCode])
+  @@index([jraVersionId, archiveType])
+  @@map("jra_items")
+}
+
+model Archive {
+  id                 String             @id @default(cuid())
+  archiveUid         String             @unique @map("archive_uid") @db.VarChar(64)
+  unitId             String             @map("unit_id")
+  fileNumber         String             @map("file_number") @db.VarChar(100)
+  archiveTypeInput   String             @map("archive_type_input") @db.VarChar(255)
+  classificationCode String?            @map("classification_code") @db.VarChar(64)
+  informationSummary String             @map("information_summary") @db.Text
+  year               Int
+  archiveDate        DateTime           @map("archive_date")
+  completionDate     DateTime?          @map("completion_date")
+  contractEndDate    DateTime?          @map("contract_end_date")
+  quantity           Int                @default(1)
+  quantityUnit       String             @default("Berkas") @map("quantity_unit") @db.VarChar(50)
+  developmentLevel   DevelopmentLevel   @default(ASLI) @map("development_level")
+  notes              String?            @db.Text
+  verificationStatus VerificationStatus @default(DRAFT) @map("verification_status")
+  version            Int                @default(1)
+  createdById        String             @map("created_by")
+  updatedById        String?            @map("updated_by")
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
+
+  unit          OrganizationalUnit             @relation(fields: [unitId], references: [id])
+  createdBy     User                           @relation("ArchiveCreatedBy", fields: [createdById], references: [id])
+  updatedBy     User?                          @relation("ArchiveUpdatedBy", fields: [updatedById], references: [id])
+  locations     ArchiveLocation[]
+  movements     ArchiveMovement[]
+  jraMatches    ArchiveJraMatch[]
+  retentions    ArchiveRetentionCalculation[]
+  verifications ArchiveVerification[]
+
+  @@index([unitId])
+  @@index([year])
+  @@index([classificationCode])
+  @@index([verificationStatus])
+  @@map("archives")
+}
+
+model ArchiveLocation {
+  id            String   @id @default(cuid())
+  archiveId     String   @map("archive_id")
+  building      String   @db.VarChar(120)
+  room          String   @db.VarChar(120)
+  rackOrCabinet String   @map("rack_or_cabinet") @db.VarChar(120)
+  boxNumber     String   @map("box_number") @db.VarChar(80)
+  folderNumber  String   @map("folder_number") @db.VarChar(80)
+  locationNotes String?  @map("location_notes") @db.Text
+  isCurrent     Boolean  @default(true) @map("is_current")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  archive       Archive           @relation(fields: [archiveId], references: [id], onDelete: Cascade)
+  movementsFrom ArchiveMovement[] @relation("MoveFromLocation")
+  movementsTo   ArchiveMovement[] @relation("MoveToLocation")
+
+  @@index([archiveId, isCurrent])
+  @@index([building, room, boxNumber])
+  @@map("archive_locations")
+}
+
+model ArchiveMovement {
+  id             String   @id @default(cuid())
+  archiveId      String   @map("archive_id")
+  fromLocationId String?  @map("from_location_id")
+  toLocationId   String   @map("to_location_id")
+  movedById      String   @map("moved_by")
+  reason         String?  @db.VarChar(255)
+  movedAt        DateTime @default(now()) @map("moved_at")
+
+  archive      Archive          @relation(fields: [archiveId], references: [id], onDelete: Cascade)
+  fromLocation ArchiveLocation? @relation("MoveFromLocation", fields: [fromLocationId], references: [id])
+  toLocation   ArchiveLocation  @relation("MoveToLocation", fields: [toLocationId], references: [id])
+  movedBy      User             @relation(fields: [movedById], references: [id])
+
+  @@index([archiveId])
+  @@map("archive_movements")
+}
+
+model ArchiveJraMatch {
+  id              String      @id @default(cuid())
+  archiveId       String      @map("archive_id")
+  jraVersionId    String      @map("jra_version_id")
+  jraItemId       String?     @map("jra_item_id")
+  matchStatus     MatchStatus @map("match_status")
+  confidenceScore Float       @default(0) @map("confidence_score")
+  matchMethod     String      @map("match_method") @db.VarChar(80)
+  isCurrent       Boolean     @default(true) @map("is_current")
+  matchedById     String      @map("matched_by")
+  matchedAt       DateTime    @default(now()) @map("matched_at")
+
+  archive      Archive                        @relation(fields: [archiveId], references: [id], onDelete: Cascade)
+  jraVersion   JraVersion                     @relation(fields: [jraVersionId], references: [id])
+  jraItem      JraItem?                       @relation(fields: [jraItemId], references: [id])
+  matchedBy    User                           @relation(fields: [matchedById], references: [id])
+  calculations ArchiveRetentionCalculation[]
+
+  @@index([archiveId, isCurrent])
+  @@map("archive_jra_matches")
+}
+
+model ArchiveRetentionCalculation {
+  id                String            @id @default(cuid())
+  archiveId         String            @map("archive_id")
+  jraMatchId        String            @map("jra_match_id")
+  retentionBasis    RetentionBasis    @map("retention_basis")
+  basisStartDate    DateTime?         @map("basis_start_date")
+  activeYears       Int?              @map("active_years")
+  inactiveYears     Int?              @map("inactive_years")
+  activeEndDate     DateTime?         @map("active_end_date")
+  inactiveStartDate DateTime?         @map("inactive_start_date")
+  inactiveEndDate   DateTime?         @map("inactive_end_date")
+  retentionStatus   RetentionStatus   @map("retention_status")
+  recommendedAction FinalDisposition? @map("recommended_action")
+  isCurrent         Boolean           @default(true) @map("is_current")
+  calculatedAt      DateTime          @default(now()) @map("calculated_at")
+
+  archive  Archive         @relation(fields: [archiveId], references: [id], onDelete: Cascade)
+  jraMatch ArchiveJraMatch @relation(fields: [jraMatchId], references: [id], onDelete: Cascade)
+
+  @@index([archiveId, isCurrent])
+  @@index([retentionStatus])
+  @@map("archive_retention_calculations")
+}
+
+model ArchiveVerification {
+  id                   String               @id @default(cuid())
+  archiveId            String               @map("archive_id")
+  verifierId           String               @map("verifier_id")
+  decision             VerificationDecision
+  correctionReason     String?              @map("correction_reason") @db.Text
+  jraCheckPassed       Boolean              @default(false) @map("jra_check_passed")
+  retentionCheckPassed Boolean              @default(false) @map("retention_check_passed")
+  verifiedAt           DateTime             @default(now()) @map("verified_at")
+
+  archive  Archive @relation(fields: [archiveId], references: [id], onDelete: Cascade)
+  verifier User    @relation(fields: [verifierId], references: [id])
+
+  @@index([archiveId])
+  @@map("archive_verifications")
+}
+
+model Notification {
+  id         String   @id @default(cuid())
+  userId     String   @map("user_id")
+  type       String   @db.VarChar(64)
+  title      String   @db.VarChar(180)
+  message    String   @db.Text
+  entityType String?  @map("entity_type") @db.VarChar(64)
+  entityId   String?  @map("entity_id") @db.VarChar(64)
+  isRead     Boolean  @default(false) @map("is_read")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@map("notifications")
+}
+
+model ActivityLog {
+  id              String         @id @default(cuid())
+  actorUserId     String?        @map("actor_user_id")
+  actorEmployeeId String         @map("actor_employee_id") @db.VarChar(64)
+  actorName       String         @map("actor_name") @db.VarChar(150)
+  action          String         @db.VarChar(100)
+  module          String         @db.VarChar(80)
+  entityType      String?        @map("entity_type") @db.VarChar(80)
+  entityId        String?        @map("entity_id") @db.VarChar(80)
+  beforeData      Json?          @map("before_data")
+  afterData       Json?          @map("after_data")
+  status          ActivityStatus @default(SUCCESS)
+  ipAddress       String?        @map("ip_address") @db.VarChar(64)
+  createdAt       DateTime       @default(now()) @map("created_at")
+
+  actorUser User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([module, action])
+  @@index([actorEmployeeId])
+  @@map("activity_logs")
+}
+
+model ImportBatch {
+  id           String       @id @default(cuid())
+  module       ImportModule
+  fileName     String       @map("file_name") @db.VarChar(255)
+  uploadedById String       @map("uploaded_by")
+  totalRows    Int          @default(0) @map("total_rows")
+  validRows    Int          @default(0) @map("valid_rows")
+  errorRows    Int          @default(0) @map("error_rows")
+  status       ImportStatus @default(PREVIEW)
+  errorReport  Json?        @map("error_report")
+  createdAt    DateTime     @default(now()) @map("created_at")
+
+  uploadedBy User @relation(fields: [uploadedById], references: [id])
+
+  @@index([module, status])
+  @@map("import_batches")
+}
+
+model SystemSetting {
+  key         String   @id @db.VarChar(100)
+  value       Json
+  description String?  @db.VarChar(255)
+  updatedById String?  @map("updated_by")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("system_settings")
+}
