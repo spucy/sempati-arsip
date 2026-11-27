@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { prisma } from "@/lib/db/prisma";
+import { getSessionSecret } from "@/lib/auth/config";
 import { DataScope, RoleCode } from "@prisma/client";
 
 export const SESSION_COOKIE_NAME = "sempati_session";
@@ -24,7 +25,7 @@ export interface AuthenticatedUser {
 }
 
 export function hashSessionToken(token: string): string {
-  const secret = process.env.SESSION_SECRET ?? "sempati-fallback-dev-secret";
+  const secret = getSessionSecret();
   return createHash("sha256").update(`${secret}:${token}`).digest("hex");
 }
 
@@ -68,13 +69,14 @@ export async function setSessionCookie(
 ): Promise<void> {
   const cookieStore = await cookies();
   const forceSecure = process.env.COOKIE_SECURE === "true";
+  const secure = forceSecure || isHttpsRequest || process.env.NODE_ENV === "production";
 
   cookieStore.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
     expires: expiresAt,
-    secure: forceSecure || isHttpsRequest,
+    secure,
   });
 }
 
