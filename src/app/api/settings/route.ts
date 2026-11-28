@@ -13,7 +13,7 @@ const updateSettingSchema = z.object({
     "notifications.config",
     "security.session",
   ]),
-  value: z.record(z.unknown()),
+  value: z.record(z.string(), z.unknown()),
 });
 
 export async function GET() {
