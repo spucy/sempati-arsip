@@ -52,6 +52,10 @@ export async function POST(request: Request) {
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
+    // XLSX is a ZIP container; reject renamed/non-Excel payloads before parsing.
+    if (buffer.subarray(0, 2).toString("hex") !== "504b") {
+      return NextResponse.json({ error: "Isi file bukan workbook XLSX yang valid." }, { status: 400 });
+    }
     const preview = await parseJraWorkbook(buffer);
     const existingItems = await prisma.jraItem.findMany({
       where: { jraVersionId: versionId },
