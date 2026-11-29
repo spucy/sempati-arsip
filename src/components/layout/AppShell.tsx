@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -47,6 +48,7 @@ export function AppShell({ user, children }: AppShellProps) {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [realtimeConnected, setRealtimeConnected] = useState(false);
+  const [splashVisible, setSplashVisible] = useState(true);
 
   const menuItems = useMemo(() => {
     const items = [
@@ -84,6 +86,7 @@ export function AppShell({ user, children }: AppShellProps) {
   }
 
   useEffect(() => {
+    const timer = window.setTimeout(() => setSplashVisible(false), 800);
     fetchNotifications();
 
     const socket: Socket = io({
@@ -98,6 +101,7 @@ export function AppShell({ user, children }: AppShellProps) {
     });
 
     return () => {
+      window.clearTimeout(timer);
       socket.disconnect();
     };
   }, []);
@@ -114,7 +118,18 @@ export function AppShell({ user, children }: AppShellProps) {
   }
 
   return (
-    <div className="min-h-screen flex bg-[#F4F7FB] text-slate-900 font-sans">
+    <>
+      <AnimatePresence>
+        {splashVisible && (
+          <motion.div initial={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }} className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0B4A8B]">
+            <motion.div initial={{ scale: 0.85, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.45 }} className="flex flex-col items-center gap-4">
+              <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-white p-2"><Image src="/logo-sempati.png" alt="Logo SEMPATI" width={64} height={64} priority className="h-full w-full object-contain" /></div>
+              <span className="text-xl font-bold tracking-[0.25em] text-white">SEMPATI</span>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <div className="min-h-screen flex bg-[#F4F7FB] text-slate-900 font-sans">
       {/* Overlay mobile */}
       {sidebarOpen && (
         <div
@@ -125,13 +140,13 @@ export function AppShell({ user, children }: AppShellProps) {
 
       {/* Sidebar Kiri Navy (#0B4A8B) dengan wadah logo putih & tab aktif menyambung */}
       <aside
-        className={`fixed lg:static inset-y-0 left-0 z-40 w-68 flex flex-col bg-[#0B4A8B] text-white shadow-xl transition-all duration-300 ease-out ${
+        className={`fixed lg:static inset-y-0 left-0 z-40 w-[68px] lg:w-[68px] flex flex-col bg-[#0B4A8B] text-white shadow-xl transition-all duration-300 ease-out ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         }`}
       >
         <div className="relative flex-1 flex flex-col min-w-0 h-full">
           {/* Header Sidebar: Logo SEMPATI dalam wadah kotak putih + teks SEMPATI */}
-          <div className="h-22 px-5 flex items-center justify-between border-b border-white/10">
+          <div className="h-22 px-2 flex items-center justify-center border-b border-white/10">
             <Link
               href="/dashboard"
               className="flex items-center gap-3.5 group"
@@ -147,13 +162,9 @@ export function AppShell({ user, children }: AppShellProps) {
                   className="h-9 w-9 object-contain"
                 />
               </div>
-              <div className="flex flex-col">
-                <span className="text-xl font-extrabold tracking-wider text-white font-sans drop-shadow-xs">
-                  SEMPATI
-                </span>
-                <span className="text-[10px] font-medium text-sky-200 tracking-tight leading-tight">
-                  Manajemen Arsip
-                </span>
+              <div className="hidden flex-col">
+                <span className="text-xl font-extrabold tracking-wider text-white font-sans drop-shadow-xs">SEMPATI</span>
+                <span className="text-[10px] font-medium text-sky-200 tracking-tight leading-tight">Manajemen Arsip</span>
               </div>
             </Link>
             <button
@@ -167,7 +178,7 @@ export function AppShell({ user, children }: AppShellProps) {
           </div>
 
           {/* Navigasi Menu Utama dengan Tab Menyambung */}
-          <nav className="flex-1 py-6 pl-4 pr-0 space-y-1.5 overflow-y-auto">
+          <nav className="flex-1 py-6 space-y-1.5 overflow-y-auto">
             {menuItems.map((item) => {
               const Icon = item.icon;
               const isActive =
@@ -177,7 +188,7 @@ export function AppShell({ user, children }: AppShellProps) {
                   key={item.href}
                   href={item.href}
                   onClick={() => setSidebarOpen(false)}
-                  className={`flex items-center gap-3 px-4 py-3 text-sm font-medium rounded-l-2xl transition-all duration-300 ease-out ${
+                  className={`flex items-center justify-center gap-3 mx-2 px-2 py-3 text-sm font-medium rounded-xl transition-all duration-300 ease-out ${
                     isActive
                       ? "bg-[#F4F7FB] text-[#0B4A8B] font-bold shadow-xs relative"
                       : "text-white/85 hover:bg-white/10 hover:text-white mr-4 rounded-xl"
@@ -188,21 +199,21 @@ export function AppShell({ user, children }: AppShellProps) {
                       isActive ? "text-[#0B4A8B]" : "text-sky-300"
                     }`}
                   />
-                  <span className="truncate">{item.label}</span>
+                  <span className="sr-only">{item.label}</span>
                 </Link>
               );
             })}
           </nav>
 
           {/* Tombol Logout & Dekorasi Halus Bagian Bawah */}
-          <div className="p-4 border-t border-white/10 relative z-10">
+          <div className="p-2 border-t border-white/10 relative z-10">
             <button
               type="button"
               onClick={handleLogout}
-              className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-sky-100 hover:bg-white/10 hover:text-white transition-all duration-200 cursor-pointer"
+              className="w-full flex items-center justify-center gap-3 px-2 py-2.5 rounded-xl text-sm font-medium text-sky-100 hover:bg-white/10 hover:text-white transition-all duration-200 cursor-pointer"
             >
               <LogOut className="w-4 h-4 text-amber-400" />
-              <span>Keluar</span>
+              <span className="sr-only">Keluar</span>
             </button>
           </div>
 
@@ -374,6 +385,7 @@ export function AppShell({ user, children }: AppShellProps) {
           </span>
         </footer>
       </div>
-    </div>
+      </div>
+    </>
   );
 }

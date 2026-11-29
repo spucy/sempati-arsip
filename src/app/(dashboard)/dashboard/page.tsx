@@ -1,295 +1,111 @@
 import Link from "next/link";
-import {
-  Archive,
-  BookOpenCheck,
-  Building2,
-  CheckCircle2,
-  ClockAlert,
-  FileCheck2,
-  FolderClock,
-  KeyRound,
-  ShieldCheck,
-} from "lucide-react";
+import { Archive, ArrowUpRight, Building2, CheckCircle2, Clock3, FileCheck2, ShieldCheck } from "lucide-react";
 import { redirect } from "next/navigation";
-import {
-  JraVersionStatus,
-  PasswordResetStatus,
-  RetentionStatus,
-  RoleCode,
-  VerificationStatus,
-} from "@prisma/client";
+import { JraVersionStatus, RetentionStatus, RoleCode, VerificationStatus, PasswordResetStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { getArchiveUnitScopeWhere } from "@/lib/auth/rbac";
 import { getCurrentUser } from "@/lib/auth/session";
+import { BentoCard } from "@/components/ui/BentoCard";
+import { AnimatedCounter } from "@/components/ui/AnimatedCounter";
 import { DashboardLiveRefresh } from "./DashboardLiveRefresh";
-
-// Dashboard membaca PostgreSQL saat render dan dapat diperbarui melalui event realtime.
-
 
 export default async function DashboardPage() {
   const user = await getCurrentUser();
-  if (!user) {
-    redirect("/login");
-  }
+  if (!user) redirect("/login");
   const unitWhere = getArchiveUnitScopeWhere(user);
-
-  const [
-    totalArchives,
-    pendingVerification,
-    verifiedArchives,
-    expiredRetentionCount,
-    unitGroups,
-    units,
-    activeJraVersion,
-    pendingResetTickets,
-  ] = await Promise.all([
+  const [totalArchives, pendingVerification, verifiedArchives, expiredRetentionCount, unitGroups, units, activeJraVersion, pendingResetTickets, scheduledRetentions, recentActivities] = await Promise.all([
     prisma.archive.count({ where: unitWhere }),
-    prisma.archive.count({
-      where: {
-        ...unitWhere,
-        verificationStatus: VerificationStatus.MENUNGGU_VERIFIKASI,
-      },
+    prisma.archive.count({ where: { ...unitWhere, verificationStatus: VerificationStatus.MENUNGGU_VERIFIKASI } }),
+    prisma.archive.count({ where: { ...unitWhere, verificationStatus: VerificationStatus.DISETUJUI } }),
+    prisma.archiveRetentionCalculation.count({ where: { isCurrent: true, retentionStatus: RetentionStatus.MELEWATI_RETENSI, archive: unitWhere } }),
+    prisma.archive.groupBy({ by: ["unitId"], where: unitWhere, _count: { _all: true } }),
+    prisma.organizationalUnit.findMany({ where: unitWhere.unitId ? { id: unitWhere.unitId } : { isActive: true }, orderBy: { code: "asc" } }),
+    prisma.jraVersion.findFirst({ where: { status: JraVersionStatus.ACTIVE }, select: { versionNumber: true, title: true } }),
+    user.roleCode === RoleCode.ADMIN ? prisma.passwordResetRequest.count({ where: { status: PasswordResetStatus.PENDING } }) : Promise.resolve(0),
+    prisma.archiveRetentionCalculation.findMany({
+      where: { isCurrent: true, archive: unitWhere },
+      select: { activeEndDate: true, inactiveEndDate: true, retentionStatus: true },
+      orderBy: { inactiveEndDate: "asc" },
+      take: 100,
     }),
-    prisma.archive.count({
-      where: {
-        ...unitWhere,
-        verificationStatus: VerificationStatus.DISETUJUI,
-      },
+    prisma.activityLog.findMany({
+      where: user.roleCode === RoleCode.ADMIN ? {} : { actorUserId: user.id },
+      select: { id: true, action: true, module: true, status: true, createdAt: true },
+      orderBy: { createdAt: "desc" },
+      take: 4,
     }),
-    prisma.archiveRetentionCalculation.count({
-      where: {
-        isCurrent: true,
-        retentionStatus: RetentionStatus.MELEWATI_RETENSI,
-        archive: unitWhere,
-      },
-    }),
-    prisma.archive.groupBy({
-      by: ["unitId"],
-      where: unitWhere,
-      _count: { _all: true },
-    }),
-    prisma.organizationalUnit.findMany({
-      where: unitWhere.unitId ? { id: unitWhere.unitId } : { isActive: true },
-      orderBy: { code: "asc" },
-    }),
-    prisma.jraVersion.findFirst({
-      where: { status: JraVersionStatus.ACTIVE },
-      select: { versionNumber: true, title: true },
-    }),
-    user.roleCode === RoleCode.ADMIN
-      ? prisma.passwordResetRequest.count({
-          where: { status: PasswordResetStatus.PENDING },
-        })
-      : Promise.resolve(0),
   ]);
-
-  const unitCountMap = new Map(
-    unitGroups.map((g) => [g.unitId, g._count._all])
-  );
-
-  const unitDistribution = units.map((u) => ({
-    id: u.id,
-    code: u.code,
-    name: u.name,
-    count: unitCountMap.get(u.id) ?? 0,
-  }));
-
-  const maxUnitCount = Math.max(
-    1,
-    ...unitDistribution.map((u) => u.count)
-  );
-
-  const statCards = [
-    {
-      label: "Total Arsip / Dokumen",
-      value: totalArchives,
-      icon: Archive,
-      borderColor: "border-[#0B4A8B]",
-      textColor: "text-[#0B4A8B]",
-    },
-    {
-      label: "Arsip Terverifikasi",
-      value: verifiedArchives,
-      icon: CheckCircle2,
-      borderColor: "border-[#0EA5E9]",
-      textColor: "text-[#0EA5E9]",
-    },
-    {
-      label: "Menunggu Verifikasi",
-      value: pendingVerification,
-      icon: FileCheck2,
-      borderColor: "border-[#F59E0B]",
-      textColor: "text-[#F59E0B]",
-    },
-    {
-      label: "Jadwal Retensi / Penyusutan",
-      value: expiredRetentionCount,
-      icon: ClockAlert,
-      borderColor: "border-[#0284C7]",
-      textColor: "text-[#0284C7]",
-    },
-  ];
+  const counts = new Map(unitGroups.map((group) => [group.unitId, group._count._all]));
+  const distribution = units.map((unit) => ({ ...unit, count: counts.get(unit.id) ?? 0 }));
+  const maxCount = Math.max(1, ...distribution.map((unit) => unit.count));
+  const cards = [
+    ["Arsip aktif", totalArchives, Archive, "text-[#0B4A8B]"],
+    ["Terverifikasi", verifiedArchives, CheckCircle2, "text-[#0EA5E9]"],
+    ["Menunggu verifikasi", pendingVerification, FileCheck2, "text-[#F59E0B]"],
+    ["Melewati retensi", expiredRetentionCount, Clock3, "text-[#0284C7]"],
+  ] as const;
 
   return (
-    <div className="space-y-6">
-      {/* Banner Sambutan */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 shadow-xs">
-        <div>
-          <h1 className="text-2xl font-extrabold text-[#0B4A8B]">
-            Selamat datang, {user.fullName}
-          </h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Cakupan akses Anda:{" "}
-            <strong className="text-[#0B4A8B]">
-              {user.dataScope === "CROSS_UNIT"
-                ? "Lintas Unit Pengolah"
-                : `Unit Sendiri (${user.unitName})`}
-            </strong>
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-            <span className="text-slate-500">Versi JRA Aktif: </span>
-            <strong className="text-[#0B4A8B]">
-              {activeJraVersion
-                ? `${activeJraVersion.versionNumber}`
-                : "Belum ditetapkan"}
-            </strong>
+    <div className="space-y-5">
+      <section className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+        <div className="space-y-5 xl:col-span-8">
+          <BentoCard className="relative min-h-[230px] overflow-hidden border-0 bg-gradient-to-br from-[#0B4A8B] via-[#0E5AA7] to-[#073363] p-7 text-white shadow-lg" delay={0.05}>
+            <div className="absolute -right-16 -top-20 h-64 w-64 rounded-full border-[30px] border-white/10" />
+            <div className="relative max-w-xl">
+              <p className="mb-3 text-sm font-medium text-sky-200">Sistem Elektronik Manajemen Pengelolaan Arsip Terintegrasi</p>
+              <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Selamat datang, {user.fullName}</h1>
+              <p className="mt-3 max-w-lg text-sm leading-6 text-blue-100">Kelola arsip, verifikasi dokumen, dan pantau masa retensi dalam satu ruang kerja yang terukur.</p>
+              <div className="mt-6 inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-xs font-semibold">JRA aktif: {activeJraVersion?.versionNumber ?? "Belum ditetapkan"}</div>
+            </div>
+          </BentoCard>
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+            <BentoCard delay={0.1}>
+              <div className="flex items-start justify-between"><div className="rounded-xl bg-blue-50 p-2.5 text-[#0B4A8B]"><Archive className="h-5 w-5" /></div><ArrowUpRight className="h-5 w-5 text-slate-300" /></div>
+              <p className="mt-7 text-sm text-slate-500">Total arsip aktif</p><p className="mt-1 text-4xl"><AnimatedCounter target={totalArchives} /></p>
+            </BentoCard>
+            <BentoCard delay={0.15}>
+              <div className="flex items-start justify-between"><div className="rounded-xl bg-sky-50 p-2.5 text-[#0EA5E9]"><ShieldCheck className="h-5 w-5" /></div><ArrowUpRight className="h-5 w-5 text-slate-300" /></div>
+              <p className="mt-7 text-sm text-slate-500">Persentase verifikasi</p><p className="mt-1 text-4xl"><AnimatedCounter target={totalArchives ? Math.round((verifiedArchives / totalArchives) * 100) : 0} suffix="%" /></p>
+            </BentoCard>
           </div>
-        </div>
-      </div>
-
-      {/* 4 Kartu KPI Utama */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {statCards.map((card) => {
-          const Icon = card.icon;
-          return (
-            <div
-              key={card.label}
-              className={`bg-white rounded-xl border-l-4 ${card.borderColor} p-5 shadow-sm flex items-center justify-between`}
-            >
-              <div>
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
-                  {card.label}
-                </p>
-                <p className={`text-3xl font-extrabold ${card.textColor} mt-2`}>
-                  {card.value}
-                </p>
-              </div>
-              <Icon className={`w-8 h-8 ${card.textColor} opacity-80`} />
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Distribusi Unit Pengolah & Status Fondasi */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-lg bg-sky-50">
-                <Building2 className="w-5 h-5 text-[#0EA5E9]" />
-              </div>
-              <h2 className="text-lg font-extrabold text-[#0B4A8B]">
-                Distribusi Arsip per Unit Pengolah
-              </h2>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 bg-slate-50 px-2 py-1 rounded-md border border-slate-100">
-                Realtime Data
-              </span>
-              <DashboardLiveRefresh />
-            </div>
-          </div>
-
-          <div className="space-y-5">
-            {unitDistribution.map((u) => {
-              const pct = Math.round((u.count / maxUnitCount) * 100);
-              return (
-                <div key={u.id} className="group">
-                  <div className="flex items-center justify-between text-xs mb-2">
-                    <span className="font-bold text-slate-700 group-hover:text-[#0EA5E9] transition-colors">
-                      {u.code} — {u.name}
-                    </span>
-                    <span className="font-extrabold text-[#0B4A8B] bg-slate-50 px-2 py-0.5 rounded-md border border-slate-100">
-                      {u.count}
-                    </span>
-                  </div>
-                  <div className="h-3 w-full rounded-full bg-slate-100 overflow-hidden border border-slate-50">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#0B4A8B] to-[#0EA5E9] transition-all duration-1000 ease-out shadow-[0_0_8px_rgba(14,165,233,0.3)]"
-                      style={{ width: `${u.count === 0 ? 0 : Math.max(pct, 2)}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+            <BentoCard delay={0.2}><p className="text-sm text-slate-500">Menunggu tindakan</p><p className="mt-3 text-3xl font-bold text-[#F59E0B]"><AnimatedCounter target={pendingVerification} /></p><p className="mt-2 text-xs text-slate-400">verifikasi arsip</p></BentoCard>
+            <BentoCard delay={0.25}><p className="text-sm text-slate-500">Reset tertunda</p><p className="mt-3 text-3xl font-bold text-[#0B4A8B]"><AnimatedCounter target={pendingResetTickets} /></p><p className="mt-2 text-xs text-slate-400">permintaan pengguna</p></BentoCard>
+            <BentoCard className="border-[#BAE6FD] bg-[#E0F2FE]" delay={0.3}><p className="text-sm font-semibold text-[#0B4A8B]">Aksi cepat</p><p className="mt-2 text-xs leading-5 text-sky-800">Tambahkan dokumen baru ke inventaris arsip.</p><Link href="/data-arsip" className="mt-4 inline-flex rounded-xl bg-[#0B4A8B] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#08365F] active:scale-95">Input arsip baru</Link></BentoCard>
           </div>
         </div>
-
-        <div className="bg-[#0B4A8B] rounded-2xl border border-[#08365F] p-6 shadow-xl flex flex-col justify-between relative overflow-hidden group">
-          {/* Subtle background decoration for the status card */}
-          <div className="absolute -right-8 -top-8 w-32 h-32 bg-white/5 rounded-full blur-3xl group-hover:bg-white/10 transition-all duration-700" />
-
-          <div className="relative z-10">
-            <div className="flex items-center gap-2.5 mb-4">
-              <div className="p-2 rounded-lg bg-white/10 backdrop-blur-md">
-                <ShieldCheck className="w-5 h-5 text-sky-300" />
-              </div>
-              <h2 className="text-lg font-bold text-white">
-                Status Implementasi
-              </h2>
+        <div className="space-y-5 xl:col-span-4">
+          <BentoCard className="min-h-[230px]" delay={0.2}>
+            <div className="flex items-center justify-between"><div><p className="text-sm font-semibold text-[#0B4A8B]">Kalender retensi</p><p className="mt-1 text-xs text-slate-500">{new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric" }).format(new Date())}</p></div><Clock3 className="h-5 w-5 text-[#F59E0B]" /></div>
+            <div className="mt-7 grid grid-cols-7 gap-2 text-center text-xs text-slate-500">
+              {["S", "S", "R", "K", "J", "S", "M"].map((day, index) => <span key={`${day}-${index}`} className="font-semibold">{day}</span>)}
+              {Array.from({ length: new Date(new Date().getFullYear(), new Date().getMonth(), 1).getDay() }).map((_, index) => <span key={`empty-${index}`} />)}
+              {Array.from({ length: new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate() }).map((_, index) => {
+                const day = index + 1;
+                const date = new Date(new Date().getFullYear(), new Date().getMonth(), day);
+                const scheduled = scheduledRetentions.some((retention) => {
+                  const dateValue = retention.activeEndDate ?? retention.inactiveEndDate;
+                  return dateValue?.toDateString() === date.toDateString();
+                });
+                const today = day === new Date().getDate();
+                return <span key={day} title={scheduled ? "Jadwal retensi arsip" : undefined} className={`flex h-7 items-center justify-center rounded-full ${today ? "bg-[#0B4A8B] font-bold text-white" : scheduled ? "bg-[#FEF3C7] font-semibold text-amber-800" : "hover:bg-sky-50"}`}>{day}</span>;
+              })}
             </div>
-            <p className="text-xs text-sky-100/80 leading-relaxed font-medium">
-              Sistem telah mengaktifkan seluruh modul keamanan, RBAC, dan audit trail untuk menjamin integritas arsip negara.
-            </p>
-            <ul className="mt-5 space-y-3 text-xs text-white/90">
-              <li className="flex items-center gap-3">
-                <div className="w-5 h-5 rounded-full bg-emerald-500/20 flex items-center justify-center shrink-0">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+          </BentoCard>
+          <BentoCard delay={0.25}>
+            <div className="flex items-center justify-between"><p className="text-sm font-semibold text-[#0B4A8B]">Aktivitas terbaru</p><DashboardLiveRefresh /></div>
+            <div className="mt-4 space-y-3">
+              {recentActivities.length === 0 ? <p className="text-xs text-slate-400">Belum ada aktivitas.</p> : recentActivities.map((activity) => (
+                <div key={activity.id} className="flex items-start gap-3">
+                  <span className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${activity.status === "SUCCESS" ? "bg-[#0EA5E9]" : activity.status === "DENIED" ? "bg-[#F59E0B]" : "bg-red-500"}`} />
+                  <div className="min-w-0"><p className="truncate text-xs font-semibold text-slate-700">{activity.action}</p><p className="text-[11px] text-slate-400">{activity.module} · {new Intl.DateTimeFormat("id-ID", { dateStyle: "short", timeStyle: "short" }).format(activity.createdAt)}</p></div>
                 </div>
-                <span className="font-medium">Otentikasi & Keamanan Lapis 2</span>
-              </li>
-              <li className="flex items-center gap-3">
-                <div className="w-5 h-5 rounded-full bg-emerald-500/20 flex items-center justify-center shrink-0">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                </div>
-                <span className="font-medium">RBAC Granular Unit Pengolah</span>
-              </li>
-              <li className="flex items-center gap-3">
-                <div className="w-5 h-5 rounded-full bg-emerald-500/20 flex items-center justify-center shrink-0">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                </div>
-                <span className="font-medium">Audit Trail Aktivitas Pengguna</span>
-              </li>
-              <li className="flex items-center gap-3">
-                <div className="w-5 h-5 rounded-full bg-sky-500/20 flex items-center justify-center shrink-0">
-                  <BookOpenCheck className="w-3.5 h-3.5 text-sky-300" />
-                </div>
-                <span className="font-semibold text-sky-200 italic">Tahap 2: Master JRA & Versi</span>
-              </li>
-            </ul>
-          </div>
-
-          <div className="mt-8 pt-5 border-t border-white/10 flex flex-wrap gap-2.5 relative z-10">
-            {user.roleCode === "ADMIN" && (
-              <Link
-                href="/manajemen-pengguna"
-                className="flex-1 text-center px-4 py-2.5 rounded-xl bg-white text-[#0B4A8B] text-xs font-bold hover:bg-sky-50 transition shadow-md active:scale-95"
-              >
-                Kelola Pengguna
-              </Link>
-            )}
-            <Link
-              href="/pengaturan"
-              className="flex-1 text-center px-4 py-2.5 rounded-xl border border-white/20 text-white text-xs font-bold hover:bg-white/10 transition backdrop-blur-sm active:scale-95"
-            >
-              Pengaturan
-            </Link>
-          </div>
+              ))}
+            </div>
+          </BentoCard>
         </div>
-      </div>
+      </section>
+      <div className="text-xs text-slate-400">Data dashboard diperbarui dari PostgreSQL SEMPATI.</div>
     </div>
   );
 }
