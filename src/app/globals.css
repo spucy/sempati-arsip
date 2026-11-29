@@ -1,15 +1,16 @@
 @import "tailwindcss";
 
 :root {
-  --sempati-navy: #0f2952;
-  --sempati-navy-dark: #091b38;
-  --sempati-blue: #2563eb;
-  --sempati-teal: #0d9488;
-  --sempati-bg: #f8fafc;
-  --sempati-surface: #ffffff;
-  --sempati-border: #e2e8f0;
-  --sempati-text: #0f172a;
-  --sempati-muted: #64748b;
+  --sempati-navy: #0B4A8B;
+  --sempati-navy-dark: #08365F;
+  --sempati-sky: #0EA5E9;
+  --sempati-amber: #F59E0B;
+  --sempati-teal: #0284C7;
+  --sempati-bg: #F4F7FB;
+  --sempati-surface: #FFFFFF;
+  --sempati-border: #E2E8F0;
+  --sempati-text: #0F172A;
+  --sempati-muted: #64748B;
 }
 
 html,
@@ -18,4 +19,19 @@ body {
   color: var(--sempati-text);
   font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+@keyframes pageEntrance {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-page-entrance {
+  animation: pageEntrance 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
