@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -44,11 +44,12 @@ export function AppShell({ user, children }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isSidebarHovered, setIsSidebarHovered] = useState(false);
+  const [hoveredMenuItem, setHoveredMenuItem] = useState<string | null>(null);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [realtimeConnected, setRealtimeConnected] = useState(false);
-  const [splashVisible, setSplashVisible] = useState(true);
 
   const menuItems = useMemo(() => {
     const items = [
@@ -86,7 +87,6 @@ export function AppShell({ user, children }: AppShellProps) {
   }
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setSplashVisible(false), 800);
     fetchNotifications();
 
     const socket: Socket = io({
@@ -101,7 +101,6 @@ export function AppShell({ user, children }: AppShellProps) {
     });
 
     return () => {
-      window.clearTimeout(timer);
       socket.disconnect();
     };
   }, []);
@@ -119,16 +118,6 @@ export function AppShell({ user, children }: AppShellProps) {
 
   return (
     <>
-      <AnimatePresence>
-        {splashVisible && (
-          <motion.div initial={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.35 }} className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0B4A8B]">
-            <motion.div initial={{ scale: 0.85, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.45 }} className="flex flex-col items-center gap-4">
-              <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-white p-2"><Image src="/logo-sempati.png" alt="Logo SEMPATI" width={64} height={64} priority className="h-full w-full object-contain" /></div>
-              <span className="text-xl font-bold tracking-[0.25em] text-white">SEMPATI</span>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
       <div className="min-h-screen flex bg-[#F4F7FB] text-slate-900 font-sans">
       {/* Overlay mobile */}
       {sidebarOpen && (
@@ -139,33 +128,44 @@ export function AppShell({ user, children }: AppShellProps) {
       )}
 
       {/* Sidebar Kiri Navy (#0B4A8B) dengan wadah logo putih & tab aktif menyambung */}
-      <aside
-        className={`fixed lg:static inset-y-0 left-0 z-40 w-[68px] lg:w-[68px] flex flex-col bg-[#0B4A8B] text-white shadow-xl transition-all duration-300 ease-out ${
+      <motion.aside
+        initial={false}
+        animate={{ width: isSidebarHovered || sidebarOpen ? 256 : 76 }}
+        transition={{ type: "spring", stiffness: 320, damping: 30 }}
+        onMouseEnter={() => setIsSidebarHovered(true)}
+        onMouseLeave={() => setIsSidebarHovered(false)}
+        className={`fixed lg:static inset-y-0 left-0 z-40 flex flex-col rounded-r-[24px] bg-[#0B4A8B] text-white shadow-xl transition-transform duration-300 ease-out ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         }`}
       >
         <div className="relative flex-1 flex flex-col min-w-0 h-full">
           {/* Header Sidebar: Logo SEMPATI dalam wadah kotak putih + teks SEMPATI */}
-          <div className="h-22 px-2 flex items-center justify-center border-b border-white/10">
+          <div className="h-22 px-3 flex items-center justify-between border-b border-white/10">
             <Link
               href="/dashboard"
-              className="flex items-center gap-3.5 group"
+              className="flex min-w-0 items-center gap-3.5 group"
               title="Beranda SEMPATI"
             >
               <div className="w-11 h-11 rounded-xl bg-white flex items-center justify-center shadow-md group-hover:scale-105 transition-transform duration-300 p-1 shrink-0">
-                <Image
-                  src="/logo-sempati.png"
-                  alt="Logo SEMPATI"
-                  width={40}
-                  height={40}
-                  priority
-                  className="h-9 w-9 object-contain"
-                />
+                <motion.div layoutId="app-logo" className="flex h-10 w-10 items-center justify-center">
+                  <Image
+                    src="/assets/logo-icon.png"
+                    alt="Logo SEMPATI"
+                    width={40}
+                    height={40}
+                    priority
+                    className="h-10 w-10 object-contain"
+                  />
+                </motion.div>
               </div>
-              <div className="hidden flex-col">
+              <motion.div
+                initial={false}
+                animate={{ opacity: isSidebarHovered || sidebarOpen ? 1 : 0, x: isSidebarHovered || sidebarOpen ? 0 : -8 }}
+                className="flex min-w-0 flex-col whitespace-nowrap"
+              >
                 <span className="text-xl font-extrabold tracking-wider text-white font-sans drop-shadow-xs">SEMPATI</span>
                 <span className="text-[10px] font-medium text-sky-200 tracking-tight leading-tight">Manajemen Arsip</span>
-              </div>
+              </motion.div>
             </Link>
             <button
               type="button"
@@ -188,18 +188,27 @@ export function AppShell({ user, children }: AppShellProps) {
                   key={item.href}
                   href={item.href}
                   onClick={() => setSidebarOpen(false)}
-                  className={`flex items-center justify-center gap-3 mx-2 px-2 py-3 text-sm font-medium rounded-xl transition-all duration-300 ease-out ${
+                  onMouseEnter={() => setHoveredMenuItem(item.href)}
+                  onMouseLeave={() => setHoveredMenuItem(null)}
+                  title={item.label}
+                  aria-label={item.label}
+                  className={`relative mx-2 flex min-h-11 items-center gap-3 rounded-2xl px-3 py-3 text-sm transition-all duration-200 ease-out active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
                     isActive
-                      ? "bg-[#F4F7FB] text-[#0B4A8B] font-bold shadow-xs relative"
-                      : "text-white/85 hover:bg-white/10 hover:text-white mr-4 rounded-xl"
+                      ? "bg-white text-[#0B4A8B] font-semibold shadow-sm"
+                      : "text-white/85 font-medium"
                   }`}
                 >
+                  {!isActive && hoveredMenuItem === item.href && <motion.span layoutId="sidebar-hover-pill" className="absolute inset-0 z-0 rounded-2xl bg-white/15" transition={{ type: "spring", stiffness: 320, damping: 30 }} />}
                   <Icon
-                    className={`w-4 h-4 shrink-0 transition-colors duration-300 ${
-                      isActive ? "text-[#0B4A8B]" : "text-sky-300"
+                    className={`relative z-10 h-4 w-4 shrink-0 transition-colors duration-200 ${
+                      isActive ? "text-[#0B4A8B]" : "text-white/85"
                     }`}
                   />
-                  <span className="sr-only">{item.label}</span>
+                  <motion.span
+                    initial={false}
+                    animate={{ opacity: isSidebarHovered || sidebarOpen ? 1 : 0, x: isSidebarHovered || sidebarOpen ? 4 : -8 }}
+                    className="relative z-10 whitespace-nowrap"
+                  >{item.label}</motion.span>
                 </Link>
               );
             })}
@@ -210,17 +219,17 @@ export function AppShell({ user, children }: AppShellProps) {
             <button
               type="button"
               onClick={handleLogout}
-              className="w-full flex items-center justify-center gap-3 px-2 py-2.5 rounded-xl text-sm font-medium text-sky-100 hover:bg-white/10 hover:text-white transition-all duration-200 cursor-pointer"
+              className="w-full flex min-h-11 items-center justify-center gap-3 rounded-2xl px-2 py-2.5 text-sm font-medium text-white/85 transition-all duration-200 hover:bg-white/15 hover:text-white active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
-              <LogOut className="w-4 h-4 text-amber-400" />
-              <span className="sr-only">Keluar</span>
+              <LogOut className="h-4 w-4 text-white/85" />
+              <motion.span initial={false} animate={{ opacity: isSidebarHovered || sidebarOpen ? 1 : 0, x: isSidebarHovered || sidebarOpen ? 0 : -8 }} className="whitespace-nowrap">Keluar</motion.span>
             </button>
           </div>
 
           {/* Soft decorative ambient glow at sidebar bottom */}
           <div className="aria-hidden:true pointer-events-none absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-black/20 via-sky-900/10 to-transparent" />
         </div>
-      </aside>
+      </motion.aside>
 
       {/* Area Konten Utama & Topbar */}
       <div className="flex-1 flex flex-col min-w-0 bg-[#F4F7FB]">
@@ -236,8 +245,8 @@ export function AppShell({ user, children }: AppShellProps) {
               <Menu className="w-5 h-5" />
             </button>
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-[#0EA5E9]">
-                SEMPATI INTEGRATED
+              <p className="text-xs font-bold uppercase tracking-wider text-[#0369A1]">
+                SEMPATI
               </p>
               <p className="text-base font-bold text-[#0B4A8B] hidden sm:block">
                 Sistem Elektronik Manajemen Pengelolaan Arsip Terintegrasi
@@ -298,7 +307,7 @@ export function AppShell({ user, children }: AppShellProps) {
                       <button
                         type="button"
                         onClick={markAllRead}
-                        className="text-xs font-semibold text-[#0EA5E9] hover:underline cursor-pointer"
+                        className="text-xs font-semibold text-[#0369A1] hover:underline cursor-pointer"
                       >
                         Tandai semua dibaca
                       </button>
@@ -337,13 +346,13 @@ export function AppShell({ user, children }: AppShellProps) {
                   .join("")
                   .toUpperCase()}
               </div>
-              <div className="hidden md:block text-left leading-tight">
+              <div className="hidden max-w-none md:block text-left leading-tight">
                 <p className="text-sm font-bold text-slate-900">
                   {user.fullName}
                 </p>
                 <p className="text-xs text-slate-500 font-medium">
                   {user.employeeId} • {user.unitCode} •{" "}
-                  <span className="text-[#0EA5E9] font-semibold">
+                  <span className="text-[#0369A1] font-semibold">
                     {user.roleCode === "ADMIN" ? "Admin" : "Arsiparis"}
                   </span>
                 </p>
@@ -364,7 +373,7 @@ export function AppShell({ user, children }: AppShellProps) {
             </div>
             <Link
               href="/pengaturan"
-              className="text-xs font-semibold px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white transition shadow-xs"
+              className="text-xs font-semibold px-3.5 py-2 rounded-xl bg-[#92400E] hover:bg-[#78350F] text-white transition shadow-xs"
             >
               Ubah di Pengaturan
             </Link>
