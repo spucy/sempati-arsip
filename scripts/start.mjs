@@ -1,8 +1,8 @@
 import { spawn } from "node:child_process";
 
 const child = spawn(
-  process.platform === "win32" ? "npx.cmd" : "npx",
-  ["tsx", "src/server.ts"],
+  process.execPath,
+  ["--import", "next/dist/server/node-environment-baseline.js", "--import", "tsx/esm", "src/server.ts"],
   {
     stdio: "inherit",
     env: {

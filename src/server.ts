@@ -1,3 +1,4 @@
+import "next/dist/server/node-environment-baseline.js";
 import { createServer } from "node:http";
 import next from "next";
 import { Server as SocketIOServer } from "socket.io";
