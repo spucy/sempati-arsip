@@ -1,5 +1,6 @@
 "use client";
 
+/* eslint-disable react-hooks/static-components -- illustrations are local, stateless render helpers. */
 import { useState } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
