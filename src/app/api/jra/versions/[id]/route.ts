@@ -45,6 +45,70 @@ export async function GET(
   }
 }
 
+export async function DELETE(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const user = await requireJraManageAuthority();
+    const { id } = await context.params;
+    const version = await prisma.jraVersion.findUnique({
+      where: { id },
+      include: { sourceDocument: true },
+    });
+    if (!version) return NextResponse.json({ error: "Versi JRA tidak ditemukan." }, { status: 404 });
+
+    const archiveMatches = await prisma.archiveJraMatch.findMany({
+      where: { jraVersionId: id, jraItemId: { not: null } },
+      select: { archiveId: true },
+      distinct: ["archiveId"],
+    });
+    const archiveCount = archiveMatches.length;
+    if (archiveCount > 0) {
+      return NextResponse.json(
+        { error: `Versi JRA ini tidak dapat dihapus karena masih digunakan oleh ${archiveCount} arsip.` },
+        { status: 400 }
+      );
+    }
+
+    let removeDocument = false;
+    await prisma.$transaction(async (tx) => {
+      await tx.archiveJraMatch.deleteMany({ where: { jraVersionId: id } });
+      await tx.jraVersion.delete({ where: { id } });
+      if (version.sourceDocument) {
+        const references = await tx.jraVersion.count({
+          where: { sourceDocumentId: version.sourceDocument.id },
+        });
+        if (references === 0) {
+          await tx.jraDocument.delete({ where: { id: version.sourceDocument.id } });
+          removeDocument = true;
+        }
+      }
+    });
+    if (removeDocument && version.sourceDocument) {
+      const { removeStoredJraDocument } = await import("@/lib/jra/documents");
+      await removeStoredJraDocument(version.sourceDocument.storagePath);
+    }
+
+    const { ipAddress } = await getRequestMetadata();
+    await recordActivityLog({
+      actorUserId: user.id,
+      actorEmployeeId: user.employeeId,
+      actorName: user.fullName,
+      action: "DELETE_JRA_VERSION",
+      module: "Master JRA",
+      entityType: "JraVersion",
+      entityId: id,
+      beforeData: { versionNumber: version.versionNumber, title: version.title, status: version.status },
+      status: ActivityStatus.SUCCESS,
+      ipAddress,
+    });
+    return NextResponse.json({ message: "Versi JRA berhasil dihapus." });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
 export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> }

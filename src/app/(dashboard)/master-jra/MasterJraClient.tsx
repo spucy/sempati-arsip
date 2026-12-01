@@ -231,6 +231,24 @@ export function MasterJraClient({
     }
   }
 
+  async function handleDeleteVersion(version: MasterJraVersionView) {
+    const activeWarning = version.status === "ACTIVE"
+      ? " Versi ini sedang aktif dan penghapusan akan menghapus versi yang sedang digunakan."
+      : "";
+    if (!confirm(`Hapus versi JRA ${version.versionNumber}? Seluruh butir JRA dan dokumen sumber pada versi ini akan ikut terhapus.${activeWarning}`)) return;
+    setFeedback(null);
+    const res = await fetch(`/api/jra/versions/${version.id}`, { method: "DELETE" });
+    const data = await res.json();
+    if (!res.ok) {
+      setFeedback({ type: "error", text: data.error });
+      return;
+    }
+    setFeedback({ type: "success", text: data.message });
+    const remaining = versions.filter((item) => item.id !== version.id);
+    setVersions(remaining);
+    setSelectedVersionId(remaining[0]?.id ?? null);
+  }
+
   async function handleActivateVersion(versionId: string) {
     if (!confirm("Aktifkan versi JRA ini? Versi aktif sebelumnya akan diarsipkan secara otomatis.")) {
       return;
@@ -586,6 +604,17 @@ export function MasterJraClient({
                     className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition cursor-pointer"
                   >
                     Aktifkan Versi Ini
+                  </button>
+                )}
+
+                {user.canManageJra && (
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteVersion(selectedVersion)}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-300"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Hapus Versi
                   </button>
                 )}
 

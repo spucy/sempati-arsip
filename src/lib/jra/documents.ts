@@ -74,7 +74,7 @@ export async function readStoredJraDocument(storagePath: string): Promise<Buffer
 export async function removeStoredJraDocument(storagePath: string): Promise<void> {
   try {
     if (isStoredBlobUrl(storagePath)) {
-      if (useBlob()) await del(storagePath);
+      await del(storagePath);
       return;
     }
     if (!validLocalStorageName(storagePath)) return;
