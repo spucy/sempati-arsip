@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+
+export const runtime = "nodejs";
 import { ActivityStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { handleApiError, requireJraManageAuthority } from "@/lib/auth/rbac";

@@ -125,3 +125,5 @@ export async function POST(
     return handleApiError(error);
   }
 }
+
+export const runtime = "nodejs";

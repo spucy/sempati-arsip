@@ -17,3 +17,5 @@ export async function GET() {
     return handleApiError(error);
   }
 }
+
+export const runtime = "nodejs";

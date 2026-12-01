@@ -26,3 +26,5 @@ export async function GET(request: Request) {
     return NextResponse.json({ logs, total, page, pageSize, totalPages: Math.ceil(total / pageSize), modules: modules.map((item) => item.module) });
   } catch (error) { return handleApiError(error); }
 }
+
+export const runtime = "nodejs";

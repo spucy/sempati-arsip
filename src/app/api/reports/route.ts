@@ -27,3 +27,5 @@ export async function GET(request: Request) {
     return NextResponse.json({ title, rows, total: rows.length });
   } catch (error) { return handleApiError(error); }
 }
+
+export const runtime = "nodejs";

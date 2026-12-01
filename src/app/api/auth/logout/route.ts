@@ -40,3 +40,5 @@ export async function POST() {
     return NextResponse.json({ message: "Sesi ditutup." });
   }
 }
+
+export const runtime = "nodejs";

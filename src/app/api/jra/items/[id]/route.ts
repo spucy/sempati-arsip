@@ -133,3 +133,5 @@ export async function DELETE(
     return handleApiError(error);
   }
 }
+
+export const runtime = "nodejs";

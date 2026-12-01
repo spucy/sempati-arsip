@@ -54,3 +54,5 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ archive: updated, message: `Arsip berhasil diproses dengan keputusan ${data.decision}.` });
   } catch (error) { return handleApiError(error); }
 }
+
+export const runtime = "nodejs";

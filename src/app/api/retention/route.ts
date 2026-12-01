@@ -27,3 +27,5 @@ export async function GET(request: Request) {
     return NextResponse.json({ rows, summary: Object.fromEntries(Object.values(RetentionStatus).map((value) => [value, rows.filter((row) => row.calculated?.retentionStatus === value).length])) });
   } catch (error) { return handleApiError(error); }
 }
+
+export const runtime = "nodejs";

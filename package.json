@@ -7,7 +7,7 @@
     "setup:assets": "node scripts/setup-assets.mjs",
     "dev": "node scripts/setup-assets.mjs && tsx src/server.ts",
     "dev:next": "node scripts/setup-assets.mjs && next dev --webpack",
-    "build": "node scripts/setup-assets.mjs && next build && npm run build:server",
+    "build": "node scripts/setup-assets.mjs && prisma generate && next build",
     "build:server": "tsc -p tsconfig.server.json",
     "start": "node scripts/start.mjs",
     "lint": "eslint .",
@@ -20,6 +20,7 @@
   },
   "dependencies": {
     "@prisma/client": "^6.5.0",
+    "@vercel/blob": "^2.9.0",
     "exceljs": "^4.4.0",
     "framer-motion": "^14.14.0",
     "lucide-react": "^0.483.0",

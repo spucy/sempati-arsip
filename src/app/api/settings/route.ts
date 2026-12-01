@@ -87,3 +87,5 @@ export async function PATCH(request: Request) {
     return handleApiError(error);
   }
 }
+
+export const runtime = "nodejs";
