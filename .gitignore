@@ -24,3 +24,7 @@ storage/
 npm-debug.log*
 .DS_Store
 Thumbs.db
+
+login-cookies.txt
+*.log
+storage/*
