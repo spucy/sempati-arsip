@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { DataScope, RoleCode } from "@prisma/client";
-import { AuthenticatedUser, getCurrentUser } from "@/lib/auth/session";
+import { AuthenticatedUser, getCurrentUser } from "./session";
 
 export class AuthError extends Error {
   status: number;

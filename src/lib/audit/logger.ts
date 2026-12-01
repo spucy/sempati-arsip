@@ -1,5 +1,5 @@
 import { ActivityStatus, Prisma } from "@prisma/client";
-import { prisma } from "@/lib/db/prisma";
+import { prisma } from "../db/prisma";
 
 interface RecordActivityInput {
   actorUserId?: string | null;

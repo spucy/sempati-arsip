@@ -5,9 +5,10 @@
   "description": "SEMPATI - Sistem Elektronik Manajemen Pengelolaan Arsip Terintegrasi",
   "scripts": {
     "setup:assets": "node scripts/setup-assets.mjs",
-    "dev": "node scripts/setup-assets.mjs && node --import next/dist/server/node-environment-baseline.js --import tsx/esm src/server.ts",
+    "dev": "node scripts/setup-assets.mjs && tsx src/server.ts",
     "dev:next": "node scripts/setup-assets.mjs && next dev --webpack",
-    "build": "node scripts/setup-assets.mjs && next build",
+    "build": "node scripts/setup-assets.mjs && next build && npm run build:server",
+    "build:server": "tsc -p tsconfig.server.json",
     "start": "node scripts/start.mjs",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",

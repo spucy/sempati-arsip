@@ -1,4 +1,26 @@
 services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sempati-web
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-sempati}:${POSTGRES_PASSWORD:-sempati_dev_password_change_me}@postgres:5432/${POSTGRES_DB:-sempati_db}?schema=public
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env}
+      JRA_STORAGE_DIR: /app/storage/jra-documents
+      BACKUP_STORAGE_DIR: /app/storage/backups
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    volumes:
+      - sempati_jra:/app/storage/jra-documents
+      - sempati_backups:/app/storage/backups
+
   postgres:
     image: postgres:16-alpine
     container_name: sempati-postgres
@@ -20,4 +42,8 @@ services:
 
 volumes:
   sempati_pgdata:
+    driver: local
+  sempati_jra:
+    driver: local
+  sempati_backups:
     driver: local

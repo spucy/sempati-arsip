@@ -3,7 +3,7 @@ import {
   FinalDisposition,
   RetentionBasis,
 } from "@prisma/client";
-import { normalizeCode, parseInteger, parseKeywordList } from "@/lib/jra/normalization";
+import { normalizeCode, parseInteger, parseKeywordList } from "./normalization";
 
 export interface JraImportRow {
   rowNumber: number;

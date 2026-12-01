@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { cookies, headers } from "next/headers";
-import { prisma } from "@/lib/db/prisma";
-import { getSessionSecret } from "@/lib/auth/config";
+import { prisma } from "../db/prisma";
+import { getSessionSecret } from "./config";
 import { DataScope, RoleCode } from "@prisma/client";
 
 export const SESSION_COOKIE_NAME = "sempati_session";
